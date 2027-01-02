@@ -569,7 +569,7 @@ def _lang_audit_worker(db, cfg: dict) -> None:
     """顺序查询本地无字幕作品的语言版本，并估算最小下载量。"""
     from web.routes.download import (_build_link_map, _entry_key,
                                      _filter_entries, _index_local_files)
-    from web.routes.search import _is_zh, _make_client, _parse_work
+    from web.routes.search import _make_client, _parse_work
 
     try:
         works, _ = db.list_works(page=1, page_size=100000,
@@ -615,7 +615,8 @@ def _lang_audit_worker(db, cfg: dict) -> None:
             try:
                 num = api.AsmrClient.normalize_id(sid)[1]
                 parsed = _parse_work(client.work_info(num))
-                if _is_zh(parsed.get("lang") or ""):
+                # 简体版本无需升级；繁体仍可向上升级为简体
+                if parsed.get("lang") in ("CHI_HANS", "CHI"):
                     with _lang_audit_lock:
                         _lang_audit_state["checked"] += 1
                     continue
