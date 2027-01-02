@@ -2585,6 +2585,17 @@ async function loadDownloads() {
   }
 }
 
+// 头部固定的总速度槽：无任务时显示 0 B/s，避免“有时消失”
+function paintDlSpeed(tasks) {
+  const box = $("#dl-speed");
+  const val = $("#dl-speed-val");
+  if (!box || !val) return;
+  const running = (tasks || []).filter(t => t.status === "running");
+  const total = running.reduce((n, t) => n + (Number((t.progress_json || {}).speed) || 0), 0);
+  box.classList.toggle("is-idle", !running.length);
+  val.textContent = !running.length ? "0 B/s" : (total > 0 ? `${humanSize(total)}/s` : "计算中…");
+}
+
 function renderTasks(tasks) {
   const container = $("#download-queue");
   const empty = $("#download-empty");
@@ -2602,6 +2613,7 @@ function renderTasks(tasks) {
     container.innerHTML = "";
     if (empty) empty.classList.remove("hidden");
     if (meta) meta.textContent = "";
+    paintDlSpeed(tasks);
     return;
   }
   if (empty) empty.classList.add("hidden");
@@ -2618,6 +2630,7 @@ function renderTasks(tasks) {
       doneItems.length ? `已完成 ${doneItems.length}` : "",
     ].filter(Boolean).join("  ·  ");
   }
+  paintDlSpeed(tasks);
   const pinned = failedItems.length
     ? `<div class="dl-pinned">${failedItems.map(taskHTML).join("")}</div>`
     : "";
@@ -2796,7 +2809,8 @@ function taskDrawerStat(t) {
   const file = progress.current_file || "";
   const speed = Number(progress.speed) || 0;
   if (file) bits.push(file);
-  if (speed > 0) bits.push(`${humanSize(speed)}/s`);
+  if (s === "running") bits.push(`${humanSize(speed)}/s`);   // 固定槽位：0 时显示 0 B/s
+  else if (speed > 0) bits.push(`${humanSize(speed)}/s`);
   if (!file && s === "pending") bits.push("等待开始");
   else if (!file && (s === "paused" || s === "pausing")) bits.push("已暂停");
   return bits.join(" · ");

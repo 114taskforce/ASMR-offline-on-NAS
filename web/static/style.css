@@ -6373,3 +6373,20 @@ body:has(.mp-bar.show) .bulkbar { bottom: calc(84px + env(safe-area-inset-bottom
   from { opacity: 0; transform: translateY(-4px); }
   to { opacity: 1; transform: none; }
 }
+
+/* 下载页头部：固定的总速度槽位（始终占位，避免忽隐忽现） */
+.dl-head .dl-speed {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 96px;
+  justify-content: flex-end;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--t2);
+}
+.dl-head .dl-speed .ico { width: 13px; height: 13px; opacity: .65; }
+.dl-head .dl-speed b { font-weight: 600; }
+.dl-head .dl-speed.is-idle { color: var(--t3); }
+.dl-head .dl-speed.is-idle b { font-weight: 500; }
