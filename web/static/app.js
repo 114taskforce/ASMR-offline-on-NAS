@@ -1494,16 +1494,7 @@ function buildLanguagePlan(ids, localIds, running, verifiedPairs) {
     });
     const members = [...memberMap.values()];
 
-    // 本地已有中文版 → 按「已下载」跳过，不再询问任何语言版本
-    const localMembers = members.filter(m => localIds.has(m.source_id));
-    const zhLocal = localMembers.filter(isZhWork);
-    if (zhLocal.length) {
-      groupIds.forEach(id => plan.skips.set(id, "local_zh"));
-      plan.localSkips.push(...groupIds, ...zhLocal.map(m => m.source_id));
-      return;
-    }
-
-    // 目标版本：按 简体 > 繁体 > 日语 取优先级最高的语言版本
+    // 先定最优目标版本（简体 > 繁体 > 日语），再看本地是否已有「这个版本」
     const selectedIds = new Set(present.map(m => m.source_id));
     const rep = present[0];
     const w = rep && worksById.get(rep.source_id);
@@ -1520,9 +1511,10 @@ function buildLanguagePlan(ids, localIds, running, verifiedPairs) {
     }
     if (!target) return;
 
-    // 目标版本本地已存在（例如本地就是日文版、又不切中文版）→ 按「已下载」跳过
+    // 本地已存在“最优版本”才跳过；本地只有繁体时不会拦下简体
+    const localMembers = members.filter(m => localIds.has(m.source_id));
     if (localIds.has(target.source_id)) {
-      groupIds.forEach(id => plan.skips.set(id, "local_other"));
+      groupIds.forEach(id => plan.skips.set(id, isZhWork(target) ? "local_zh" : "local_other"));
       plan.localSkips.push(...groupIds, ...localMembers.map(m => m.source_id));
       return;
     }
