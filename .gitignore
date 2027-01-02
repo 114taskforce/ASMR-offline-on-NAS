@@ -1,0 +1,25 @@
+# 运行时配置与数据（含密钥，绝不入库）
+config.json
+config.json.*
+restart.local.sh
+data/
+logs/
+
+# 备份与临时文件
+*.bak
+*.bak-*
+backup-*/
+_backup_*/
+.bak-/
+web/static.bak-*/
+web/routes.bak-*/
+__pycache__/
+*.pyc
+.trae/
+.screenshots/
+release/
+node_modules/
+
+# 开发草稿
+spec.md
+tasks.md
