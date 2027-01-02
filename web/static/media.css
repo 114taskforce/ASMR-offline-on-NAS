@@ -20,7 +20,8 @@ body:has(.mp-bar.show) .app { padding-bottom: 96px; }
 
 /* ---------- 删除本地作品 ---------- */
 .mp-del {
-  z-index: 990;
+  /* 必须高于作品详情弹窗（.modal 1000），否则密码确认会被遮住 */
+  z-index: 1100;
   align-items: center;
   justify-content: center;
   padding: calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));
