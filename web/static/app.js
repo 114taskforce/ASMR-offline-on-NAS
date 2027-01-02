@@ -1395,7 +1395,7 @@ function bestEdition(w) {
 async function ensureLangData(ids) {
   const missing = [...new Set(ids)].filter(id => {
     const w = worksById.get(id);
-    return !w || w.lang_known !== true;
+    return !w || w.lang_known !== true || !(w.editions || []).length;
   });
   if (!missing.length) return;
   try {

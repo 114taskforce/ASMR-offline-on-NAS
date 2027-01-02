@@ -245,6 +245,9 @@ class Database:
                 conn.execute("ALTER TABLE works ADD COLUMN dl_updated_at TEXT")
             if "generated_zh" not in cols:
                 conn.execute("ALTER TABLE works ADD COLUMN generated_zh INTEGER DEFAULT 0")
+            if "lang" not in cols:
+                # 作品语言版本：CHI_HANS / CHI_HANT / JPN，用于官方字幕语言判定
+                conn.execute("ALTER TABLE works ADD COLUMN lang TEXT DEFAULT ''")
 
             # recent_plays 旧库补列：曲目与播放进度
             rp_cols = {r[1] for r in conn.execute("PRAGMA table_info(recent_plays)").fetchall()}
@@ -299,8 +302,8 @@ class Database:
             tags_va = json.dumps(work.get("tags_va", []) if isinstance(work.get("tags_va"), list) else [])
             conn.execute("""
                 INSERT INTO works (source_id, title, release_date, tags, tags_circle, tags_va,
-                                  has_subtitle, work_count, dl_count, rating, price, age_level, cover_url, updated_at)
-                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP)
+                                  has_subtitle, work_count, dl_count, rating, price, age_level, cover_url, lang, updated_at)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP)
                 ON CONFLICT(source_id) DO UPDATE SET
                     title=excluded.title,
                     release_date=excluded.release_date,
@@ -314,6 +317,7 @@ class Database:
                     price=excluded.price,
                     age_level=excluded.age_level,
                     cover_url=excluded.cover_url,
+                    lang=CASE WHEN excluded.lang != '' THEN excluded.lang ELSE works.lang END,
                     updated_at=CURRENT_TIMESTAMP
             """, (
                 work.get("source_id"),
@@ -327,6 +331,7 @@ class Database:
                 work.get("price", 0),
                 work.get("age_level", "adult") or "adult",
                 work.get("cover_url", ""),
+                work.get("lang", "") or "",
             ))
 
     def update_local_work(self, source_id: str, local_path: str, storage_root: str,

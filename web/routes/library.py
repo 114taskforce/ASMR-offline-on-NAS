@@ -586,7 +586,9 @@ def _lang_audit_worker(db, cfg: dict) -> None:
         policy = str((cfg.get("subtitle") or {}).get("drop_generated_chinese") or "keep")
         if policy == "auto_drop":
             for w in all_local:
-                if w.get("generated_zh") and w.get("has_subtitle"):
+                # 仅当官方版本是简体时才丢弃自生成字幕；繁体官方版本保留自生成简体
+                if (w.get("generated_zh") and w.get("has_subtitle")
+                        and (w.get("lang") or "") in ("CHI_HANS", "CHI")):
                     if _drop_generated_subtitles(db, w["source_id"]):
                         with _lang_audit_lock:
                             _lang_audit_state["dropped"] += 1
