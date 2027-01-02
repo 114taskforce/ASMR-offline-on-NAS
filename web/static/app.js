@@ -1668,8 +1668,14 @@ async function resolveLanguagePlan(ids) {
 
   const targets = [];
   ids.forEach(id => {
-    if (plan.skips.has(id)) return;
     const t = plan.targetById.get(id);
+    const reason = plan.skips.get(id);
+    // 同一作品的其他语言版本被跳过（dup_batch）时，仍要下载更优的目标版本
+    if (reason === "dup_batch" && t && !plan.skips.has(t)) {
+      if (!targets.includes(t)) targets.push(t);
+      return;
+    }
+    if (reason) return;
     if (!t || plan.skips.has(t)) return;
     if (!targets.includes(t)) targets.push(t);
   });
