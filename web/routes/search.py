@@ -133,12 +133,25 @@ def _edition_group(raw: dict) -> str:
     return str(raw.get("source_id") or raw.get("original_workno") or "")
 
 
-def _chinese_edition(editions: list[dict]) -> dict | None:
-    for code in ("CHI_HANS", "CHI", "CHI_HANT"):
-        for ed in editions:
-            if ed.get("lang") == code:
-                return ed
-    return None
+# 语言优先级：简体 > 繁体 > 日语（数值越小越优先）
+_LANG_RANK = {"CHI_HANS": 0, "CHI": 1, "CHI_HANT": 2, "JPN": 3}
+
+
+def _lang_rank(code: str) -> int:
+    return _LANG_RANK.get((code or "").upper(), 9)
+
+
+def _chinese_edition(editions: list[dict], self_lang: str = "") -> dict | None:
+    """取优先级最高的中文版本；不比自身优先时返回 None（简体作品不会再指向繁体）。"""
+    best = None
+    for ed in editions:
+        if not _is_zh(ed.get("lang")):
+            continue
+        if best is None or _lang_rank(ed.get("lang")) < _lang_rank(best.get("lang")):
+            best = ed
+    if best is None:
+        return None
+    return best if _lang_rank(best.get("lang")) < _lang_rank(self_lang) else None
 
 
 def _chinese_announced(raw: dict, editions: list[dict]) -> bool:
@@ -180,7 +193,7 @@ def _parse_work(raw: dict) -> dict:
         age_level = "adult"
     lang, lang_label = _work_lang(raw)
     editions = _work_editions(raw, source_id)
-    chinese_edition = _chinese_edition(editions)
+    chinese_edition = _chinese_edition(editions, lang)
     chinese_announced = _chinese_announced(raw, editions)
     edition_group = _edition_group(raw)
     original_workno = _original_workno(raw)

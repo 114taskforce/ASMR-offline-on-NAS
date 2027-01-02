@@ -1364,12 +1364,31 @@ async function loadDownloadStatus(ids) {
 }
 
 // ============ 下载前语言版本检查 ============
-const ZH_ORDER = { CHI_HANS: 0, CHI: 1, CHI_HANT: 2 };
+// 语言优先级：简体 > 繁体 > 日语（数值越小越优先）
+const LANG_RANK = { CHI_HANS: 0, CHI: 1, CHI_HANT: 2, JPN: 3 };
 let langMode = "switch";
 let langResolve = null;
 
+function langRank(w) {
+  const key = (w && w.lang) || "";
+  return Object.prototype.hasOwnProperty.call(LANG_RANK, key) ? LANG_RANK[key] : 9;
+}
+
 function isZhWork(w) {
-  return !!w && ZH_ORDER[w.lang] !== undefined;
+  return !!w && langRank(w) < 3;
+}
+
+// 自身 + 所有语言版本里优先级最高的那个（简体 > 繁体 > 日语）
+function bestEdition(w) {
+  if (!w || !w.source_id) return null;
+  const pool = [{
+    source_id: w.source_id, lang: w.lang, lang_label: w.lang_label, title: w.title,
+    cover_url: w.cover_url, release_date: w.release_date,
+    edition_group: w.edition_group, original_workno: w.original_workno,
+  }];
+  (w.editions || []).forEach(e => { if (e && e.source_id) pool.push(e); });
+  pool.sort((a, b) => langRank(a) - langRank(b));
+  return pool[0];
 }
 
 // 本地库旧记录没有语言字段时，实时从上游补齐
@@ -1484,19 +1503,17 @@ function buildLanguagePlan(ids, localIds, running, verifiedPairs) {
       return;
     }
 
-    // 目标版本：优先本次选中的中文版；否则使用通过复核的中文候选
-    let target = null;
-    const zhSelected = present.filter(isZhWork)
-      .sort((a, b) => ZH_ORDER[a.lang] - ZH_ORDER[b.lang]);
-    if (zhSelected.length) {
-      target = zhSelected[0];
-    } else {
-      const rep = present[0];
-      const w = rep && worksById.get(rep.source_id);
-      const zh = w && w.chinese_edition;
-      if (zh && zh.source_id && verified.has(`${rep.source_id}|${zh.source_id}`)) {
-        target = memberMap.get(zh.source_id) || langMember(zh.source_id, zh);
-        plan.switchPairs.push({ from: w, to: target });
+    // 目标版本：按 简体 > 繁体 > 日语 取优先级最高的语言版本
+    const selectedIds = new Set(present.map(m => m.source_id));
+    const rep = present[0];
+    const w = rep && worksById.get(rep.source_id);
+    const ranked = members.slice().sort((a, b) => langRank(a) - langRank(b));
+    const best = ranked[0] || rep;
+    let target = best;
+    if (best && best.source_id !== rep.source_id && !selectedIds.has(best.source_id)) {
+      // 更优版本不在本次选中范围：需通过复核，并询问是否切换
+      if (w && verified.has(`${rep.source_id}|${best.source_id}`)) {
+        plan.switchPairs.push({ from: w, to: best });
       } else {
         target = rep;
       }
@@ -1566,8 +1583,8 @@ function finishLang(value) {
 
 function askLangSwitch(pairs) {
   langMode = "switch";
-  $("#lang-title").textContent = `检测到 ${pairs.length} 个作品有中文版本`;
-  $("#lang-text").textContent = "存在可直接下载的中文版本，是否改为下载中文版？同一作品只会保留一个语言版本。";
+  $("#lang-title").textContent = `检测到 ${pairs.length} 个作品有更优先的版本`;
+  $("#lang-text").textContent = "按「简体 > 繁体 > 日语」的优先级，存在更合适的语言版本，是否改为下载该版本？同一作品只会保留一个语言版本。";
   const box = $("#lang-compare");
   box.className = "lang-compare lang-compare--list";
   box.innerHTML = pairs.map(p => langPairHTML(p.from, p.to)).join("");
@@ -1631,8 +1648,10 @@ async function resolveLanguagePlan(ids) {
   const candidates = [];
   ids.forEach(id => {
     const w = worksById.get(id) || {};
-    if (isZhWork(w) || !w.chinese_edition) return;
-    candidates.push({ from: w, to: w.chinese_edition });
+    const best = bestEdition(w);
+    if (!best || !best.source_id || best.source_id === id) return;
+    if (langRank(best) >= langRank(w)) return;   // 不比自身优先，无需切换
+    candidates.push({ from: w, to: best });
   });
   const verifiedPairs = await verifySwitchTargets(candidates);
   let plan = buildLanguagePlan(ids, localIds, running, verifiedPairs);
