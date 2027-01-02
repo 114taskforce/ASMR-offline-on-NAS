@@ -3554,7 +3554,6 @@ $("#lang-audit-list").addEventListener("change", e => {
   $("#lang-audit-all").checked = all.length > 0 && all.every(cb => cb.checked);
 });
 $("#lang-audit-close").addEventListener("click", () => closeDialog("lang-audit-modal"));
-$("#lang-audit-cancel").addEventListener("click", () => closeDialog("lang-audit-modal"));
 $("#lang-audit-modal").addEventListener("click", e => {
   if (e.target && e.target.id === "lang-audit-modal") closeDialog("lang-audit-modal");
 });
